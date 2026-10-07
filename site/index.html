@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fulfillment Digital Twin · Abhay Juloori</title>
+<meta name="description" content="A warehouse digital twin that finds the cheapest crew and process that still ships 95% of grocery orders within 2 hours, then confirms the answer on independent simulator runs.">
+<meta property="og:title" content="Same 2-hour promise. 22% less labor.">
+<meta property="og:description" content="Discrete-event simulation, constrained search, and honest verification for warehouse staffing decisions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232a78d6'/><path d='M8 20h16M8 14h16M8 8h16' stroke='white' stroke-width='2.5' stroke-linecap='round'/><circle cx='22' cy='24' r='3' fill='%23eb6834'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=7">
+</head>
+<body data-audience="plain">
+<div class="progress" id="progress"></div>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Back to top">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--blue)"/><path d="M8 20h16M8 14h16M8 8h16" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="24" r="3" fill="var(--orange)"/></svg>
+      <span>Fulfillment Twin</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#problem">Problem</a>
+      <a href="#shift">Inside a shift</a>
+      <a href="#findings">Findings</a>
+      <a href="#how">How it works</a>
+      <a href="#trust">Why trust it</a>
+    </nav>
+    <div class="nav-right">
+      <div class="seg" role="group" aria-label="Explanation depth">
+        <button type="button" data-audience="plain" aria-pressed="true"><span class="long">Plain English</span><span class="short">Plain</span></button>
+        <button type="button" data-audience="tech" aria-pressed="false"><span class="long">Technical</span><span class="short">Tech</span></button>
+      </div>
+      <button class="icon-btn" id="theme" type="button" aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="btn" href="https://github.com/AbhayJuloori/warehouse-fulfillment-digital-twin" aria-label="View source on GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+        <span class="gh-label">GitHub</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow reveal"><span class="dot"></span>Operations research · Simulation · ML</span>
+        <h1 class="reveal d1">Same 2-hour promise.<br><span class="accent">22% less labor.</span></h1>
+        <p class="lede reveal d2 for-plain">I built a virtual copy of a grocery warehouse, ran it thousands of times, and found the cheapest crew and process that still gets 95% of orders out the door within 2 hours. Then I tested the answer on runs it had never seen, to make sure it wasn't luck.</p>
+        <p class="lede reveal d2 for-tech">A SimPy discrete-event model of an 8-hour fulfillment shift, shaped by 3.4M Instacart orders. Optuna searches staffing and process levers under a p95 cycle-time SLA. Every candidate must clear a bootstrap bound on breach rate twice, on disjoint seed sets, to guard against the winner's curse.</p>
+        <div class="hero-cta reveal d3">
+          <a class="btn primary" href="#findings">See the findings</a>
+          <a class="btn" href="#how">How it works</a>
+        </div>
+      </div>
+      <div class="stage reveal d2" aria-label="Animated illustration of a warehouse shift: orders arrive, pickers walk the floor in batches, packers pack, and trucks ship.">
+        <canvas id="floor"></canvas>
+        <div class="stage-hud"><span>SHIFT <b id="clock">08:00</b></span><span>SHIPPED <b id="shipped">0</b></span></div>
+        <div class="stage-legend">
+          <span><i style="background:var(--ink-3)"></i>Order</span>
+          <span><i style="background:var(--blue)"></i>Picker</span>
+          <span><i style="background:var(--orange)"></i>Packer</span>
+          <span><i style="background:var(--aqua)"></i>Shipped</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats reveal">
+      <div class="stat"><div class="num good" data-count="-22" data-suffix="%">0%</div><div class="lbl">labor cost per shift, same delivery promise</div></div>
+      <div class="stat"><div class="num"><span data-count="9">0</span><span style="color:var(--ink-3)"> / 12</span></div><div class="lbl">people per shift, down from 12</div></div>
+      <div class="stat"><div class="num" data-count="0.09" data-decimals="2" data-suffix="%">0%</div><div class="lbl">orders late, against a 5% ceiling</div></div>
+      <div class="stat"><div class="num" data-count="9.8" data-decimals="1" data-suffix=" s">0 s</div><div class="lbl">to search 400 plans with 1,200 simulated shifts</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROBLEM ================= -->
+<section class="block" id="problem">
+  <div class="wrap">
+    <div class="kicker reveal">01 · The business problem</div>
+    <h2 class="reveal">Labor is the biggest cost in fulfillment. Cutting it the wrong way breaks your delivery promise.</h2>
+    <p class="intro reveal for-plain">A typical grocery fulfillment center pays people to <b>pick</b> items off shelves and <b>pack</b> them into bags. Too many people wastes money. Too few means orders arrive late and customers leave. Managers usually pick staffing levels from gut feel or last year's schedule. This project replaces the guesswork with evidence.</p>
+    <p class="intro reveal for-tech">The decision space is pickers × packers × batch size × wave interval × slotting policy. The objective is shift labor cost including overtime until the last order ships. The constraint is a service level: at most 5% of orders exceed a 120-minute cycle time. The outcomes are stochastic and nonlinear (queueing), so closed-form answers don't exist. Simulation-based optimization fits.</p>
+
+    <div class="grid-3">
+      <div class="card reveal"><div class="big">320</div><h3>orders per shift</h3><p>An 8-hour shift, with arrival times shaped by when real Instacart customers place orders.</p></div>
+      <div class="card reveal d1"><div class="big">8 + 4</div><h3>pickers + packers today</h3><p>The starting crew. It picks 4 orders per trip, releases work every 15 minutes, and slots products at random.</p></div>
+      <div class="card reveal d2"><div class="big">95% in 2 h</div><h3>the promise</h3><p>At most 5% of orders may take longer than 120 minutes from arrival to truck.</p></div>
+    </div>
+
+    <ol class="qlist reveal for-plain">
+      <li>Can we keep the 2-hour promise with fewer people?</li>
+      <li>Which process changes actually matter: batching, timing, or where products sit?</li>
+      <li>How many people do we need when demand jumps 20%, 40%, or 50%?</li>
+    </ol>
+    <div class="math reveal for-tech">
+      minimize&nbsp;&nbsp;E[ cost(x) ] = max(8h, makespan/60) · (25·pickers + 22·packers)<br>
+      subject to&nbsp;&nbsp;UCB<sub>95</sub>( mean breach rate over 24 seeds ) ≤ 0.05 &nbsp;&nbsp;(on two disjoint seed sets)<br>
+      x ∈ { pickers 4–16, packers 2–9, batch 1–10, wave 3–30 min, slotting ∈ {random, ABC, affinity} }
+    </div>
+  </div>
+</section>
+
+<!-- ================= SHIFT EXPLAINER ================= -->
+<section class="block" id="shift">
+  <div class="wrap">
+    <div class="kicker reveal">02 · Inside a shift</div>
+    <h2 class="reveal">The biggest lever is how many orders a picker carries per trip.</h2>
+    <p class="intro reveal for-plain">Below are the same six customer orders on a 12-zone warehouse floor. Change the batch size and watch the picker routes. Picking one order per trip means walking back and forth all day. Grouping orders means one longer loop instead of many short ones.</p>
+    <p class="intro reveal for-tech">The routes below use the simulator's routing rule: Manhattan distance on a 6×2 zone grid, a nearest-neighbor tour from the depot at (0, 0), and pick time = 2 + 0.75·distance + 0.52·lines + Gamma(2, 0.8). Larger batches amortize the travel. The tradeoff is that orders wait for a batch to fill before release.</p>
+
+    <div class="explainer">
+      <div class="floor-wrap reveal">
+        <div class="controls">
+          <span class="label">Orders per trip</span>
+          <div class="seg" role="group" aria-label="Orders per trip" id="batchSeg">
+            <button type="button" data-batch="1" aria-pressed="false">1</button>
+            <button type="button" data-batch="2" aria-pressed="false">2</button>
+            <button type="button" data-batch="3" aria-pressed="false">3</button>
+            <button type="button" data-batch="6" aria-pressed="true">6</button>
+          </div>
+        </div>
+        <svg id="routeSvg" viewBox="0 20 640 290" role="img" aria-label="Warehouse floor with picker routes for the chosen batch size"></svg>
+        <div class="readout">
+          <div><b id="rTrips">1</b><span>trips from the depot</span></div>
+          <div><b id="rDist">0</b><span>floor units walked</span></div>
+          <div><b id="rPerOrder">0</b><span>pick minutes per order (expected)</span></div>
+        </div>
+      </div>
+      <div class="reveal d1">
+        <ol class="steps">
+          <li><span class="n">1</span><div><h4>Orders arrive</h4><p class="for-plain">Through the day, peaking around midday, following when real customers shop.</p><p class="for-tech">Hourly arrival weights come from Instacart's 09:00–17:00 order timestamps. Baskets are bootstrapped from 30,000 hash-sampled real orders.</p></div></li>
+          <li><span class="n">2</span><div><h4>Waves release work</h4><p class="for-plain">Every few minutes, waiting orders are handed to the floor in a group.</p><p class="for-tech">A wave process wakes every <code>wave_interval_min</code> minutes and splits the pending queue into batches of <code>batch_size</code>.</p></div></li>
+          <li><span class="n">3</span><div><h4>Pickers walk the floor</h4><p class="for-plain">A picker takes a batch and walks to every zone that holds an item in it.</p><p class="for-tech">Each batch seizes a <code>simpy.Resource</code> picker for the route and pick duration.</p></div></li>
+          <li><span class="n">4</span><div><h4>Packers bag it</h4><p class="for-plain">Each order is packed and labeled. This is the next bottleneck once picking gets efficient.</p><p class="for-tech">A per-order packer resource with Gamma(3, 1) + 0.12·lines minutes, then a 1.5-minute shipping handoff.</p></div></li>
+          <li><span class="n">5</span><div><h4>The clock is checked</h4><p class="for-plain">An order is late if more than 2 hours pass between arrival and the truck.</p><p class="for-tech">Each run reports p95 cycle time, breach rate, utilization, and makespan. Overtime is charged until the last order completes.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FINDINGS ================= -->
+<section class="block" id="findings">
+  <div class="wrap">
+    <div class="kicker reveal">03 · What the twin found</div>
+    <h2 class="reveal">Five decisions, each backed by thousands of simulated shifts.</h2>
+    <p class="intro reveal">Every number here is an average over 24 simulated shifts that were never used to choose the plan. Hover any chart point for details.</p>
+
+    <!-- F1 -->
+    <article class="finding">
+      <div class="copy reveal">
+        <span class="tag">FINDING 1</span>
+        <h3>The same promise runs on 3 fewer people.</h3>
+        <div class="metric" style="color:var(--good)"><span id="f1Saving">−22%</span><small>labor / shift</small></div>
+        <p class="for-plain">Switch to <b>6 orders per trip</b> and <b>release work every 8 minutes</b>. Then <b>6 pickers and 3 packers</b> do what 8 and 4 did before. Orders take a little longer, 91 minutes vs 69 at the slow end, but stay well inside the 2-hour promise.</p>
+        <p class="for-tech">Recommended plan: pickers 6, packers 3, batch 6, wave 8 min, ABC slotting. Replayed on reporting seeds: $1,985 vs $2,552 per shift, p95 91.2 vs 69.2 min, mean breach 0.09% (UCB 0.23%). Each curve sweeps picker count with the other levers held fixed.</p>
+      </div>
+      <div class="chart-card reveal d1">
+        <div class="chart-title">Cost vs. speed, for every picker headcount</div>
+        <div class="chart-sub">Lower-left is better. Numbers are picker counts. Rings mark today's crew and the recommended crew. ▲ = off the scale.</div>
+        <div class="legend"><span><i style="background:var(--orange)"></i>Today's process</span><span><i style="background:var(--blue)"></i>Recommended process</span></div>
+        <div class="chart" id="chartTradeoff"></div>
+      </div>
+    </article>
+
+    <!-- F2 -->
+    <article class="finding flip">
+      <div class="copy reveal">
+        <span class="tag">FINDING 2</span>
+        <h3>Process beats headcount.</h3>
+        <div class="metric">2.35×<small>more walking per order at batch 1</small></div>
+        <p class="for-plain">Below 4 orders per trip, late orders climb past 24%. Release timing has a wide safe zone, anywhere from 5 to 17 minutes. Even without changing the process, today's floor could drop to 6 pickers and save 12%.</p>
+        <p class="for-tech">One lever at a time from the recommended plan, 24 seeds per point. Batch size dominates. Breach is 78% at batch 1, 24% at batch 3, 0.7% at batch 4. Waves under 5 minutes release half-empty batches, which defeats batching. Pick a lever to compare.</p>
+      </div>
+      <div class="chart-card reveal d1">
+        <div class="controls" style="margin-bottom:6px">
+          <div class="seg" role="group" aria-label="Lever" id="leverSeg">
+            <button type="button" data-lever="batch_size" aria-pressed="true">Batch size</button>
+            <button type="button" data-lever="wave_interval_min" aria-pressed="false">Wave interval</button>
+            <button type="button" data-lever="packer_count" aria-pressed="false">Packers</button>
+            <button type="button" data-lever="slotting_policy" aria-pressed="false">Slotting</button>
+          </div>
+        </div>
+        <div class="chart-sub" id="leverSub">p95 order time (bars) as each lever moves. The ring marks the recommended setting.</div>
+        <div class="chart" id="chartLever"></div>
+      </div>
+    </article>
+
+    <!-- F3 -->
+    <article class="finding">
+      <div class="copy reveal">
+        <span class="tag">FINDING 3</span>
+        <h3>Packing becomes the next bottleneck.</h3>
+        <div class="metric" style="color:var(--bad)">64%<small>late if you lose 1 packer</small></div>
+        <p class="for-plain">Once picking is efficient, packers are the busiest people on the floor. The plan works, but it has no slack at the packing bench. Cross-train a picker to pack before cutting anyone else.</p>
+        <p class="for-tech">Packer utilization rises from 63% to 81% under the recommended plan. At 2 packers it saturates at 93%, and breach jumps to 64%. A 4th packer removes breaches entirely for +9% cost. That is the robustness option if demand is uncertain.</p>
+      </div>
+      <div class="chart-card reveal d1">
+        <div class="chart-title">Share of the shift each role is busy</div>
+        <div class="chart-sub">Busy minutes ÷ (headcount × shift length)</div>
+        <div class="util" id="utilBars"></div>
+      </div>
+    </article>
+
+    <!-- F4 -->
+    <article class="finding flip">
+      <div class="copy reveal">
+        <span class="tag">FINDING 4</span>
+        <h3>Don't fund a re-slotting project while you batch-pick.</h3>
+        <div class="metric">&lt;0.3%<small>cost difference</small></div>
+        <p class="for-plain">Moving popular products near the door sounds smart, and it does help when a picker carries one order. But a 6-order batch visits most of the floor anyway, so it barely matters where things sit.</p>
+        <p class="for-tech">With ample staff to isolate travel, ABC slotting cuts picker minutes per order by 9% at batch 1. The gap shrinks below 1% by batch 6. This partly reflects the coarse 12-zone floor, which is noted as a limitation.</p>
+      </div>
+      <div class="chart-card reveal d1">
+        <div class="chart-title">Picker minutes per order, by slotting policy</div>
+        <div class="legend"><span><i style="background:var(--blue)"></i>Random</span><span><i style="background:var(--orange)"></i>ABC (popular items near door)</span><span><i style="background:var(--aqua)"></i>Affinity (bought-together items close)</span></div>
+        <div class="chart" id="chartSlotting"></div>
+      </div>
+    </article>
+
+    <!-- F5 -->
+    <article class="finding">
+      <div class="copy reveal">
+        <span class="tag">FINDING 5</span>
+        <h3>Today's crew handles +40% volume, then breaks.</h3>
+        <div class="metric">+50%<small>is where it fails</small></div>
+        <p class="for-plain">Drag the slider to plan for a busy day. You'll see the smallest crew that still keeps the promise, and whether today's crew would cope. At +50% volume, today's setup leaves about 1 in 5 orders late. The same 12 people with smarter batching keep the promise.</p>
+        <p class="for-tech">For each volume level, the full search → verify → confirm loop was rerun (400 trials, 24 + 24 seeds). Today's crew is replayed alongside. The status shows the bootstrap upper bound on breach for today's crew.</p>
+      </div>
+      <div class="chart-card reveal d1">
+        <div class="planner">
+          <div class="slider-row">
+            <div class="val"><span id="capOrders">320</span><small>orders / shift</small> <span id="capPct" class="chip good" style="vertical-align:middle">baseline</span></div>
+            <input type="range" id="capSlider" min="0" max="7" step="1" value="2" aria-label="Orders per shift">
+            <div class="ticks" id="capTicks"></div>
+          </div>
+          <div class="plan-box">
+            <h4>Cheapest crew that keeps the promise</h4>
+            <div class="crew" id="crewPlan" aria-live="polite"></div>
+            <div class="cost" id="capCost">$0</div>
+            <div class="meta" id="capMeta"></div>
+          </div>
+          <div class="plan-box">
+            <h4>Today's crew (8 + 4) at this volume</h4>
+            <div class="crew" id="crewToday"></div>
+            <div class="cost" id="capTodayCost">$0</div>
+            <div class="meta"><span id="capStatus" class="chip good">meets promise</span></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- F6 lesson -->
+    <article class="finding flip" id="lesson">
+      <div class="copy reveal">
+        <span class="tag">THE LESSON</span>
+        <h3>The machine-learning shortcut was the wrong tool for the final call.</h3>
+        <p class="for-plain">I trained an AI model to predict simulation results in 1 millisecond instead of 8. It was 94–98% accurate, which sounds great. But near the 5% lateness limit, being off by ±4 points is the difference between a safe plan and a risky one. Running the real simulator directly took under 10 seconds and found a cheaper, safer plan. I kept the AI model for instant what-if questions, where speed matters more than precision.</p>
+        <p class="for-tech">LightGBM surrogate: held-out R² 0.94 (breach) to 0.98 (utilization) on 200 grouped-out configurations, with breach MAE 4.4 pp. With the same Optuna budget, surrogate-scored search selected a plan with a 4.96% confirmed UCB, after one finalist failed confirmation. Simulator-scored search (3 seeds per trial, 1,200 runs, 9.8 s) found a cheaper plan with a 0.09% UCB. At about 8 ms per run, the surrogate doesn't pay for itself in search.</p>
+        <p class="for-plain"><b>Second catch:</b> my first "best plan" passed on the shifts used to pick it, but failed on fresh ones (6.4% late vs the 5% limit). It was the luckiest plan, not the best one. Every plan now has to pass a second, independent test.</p>
+        <p class="for-tech"><b>Winner's curse:</b> choosing the minimum-cost finalist on the same 24 seeds that scored it biased the original pick. Its UCB was 3.1% on selection seeds and 6.4% on fresh seeds. A confirmation stage on disjoint seeds (base 10⁹) now gates every selection. In the +40% volume run, it rejected 6 plans that had passed verification.</p>
+      </div>
+      <div class="reveal d1" style="display:grid;gap:16px">
+        <div class="versus">
+          <div class="card">
+            <div class="kicker" style="color:var(--ink-3)">AI-model-led search</div>
+            <div class="big" id="vsSurCost">$2,011</div>
+            <div class="kv">
+              <span>Search time</span><span id="vsSurTime">1.5 s</span>
+              <span>Late-order bound</span><span id="vsSurUcb">4.96%</span>
+              <span>Failed fresh test</span><span id="vsSurRej">1</span>
+            </div>
+          </div>
+          <div class="card win">
+            <div class="kicker">Simulator-led search ✓</div>
+            <div class="big" id="vsSimCost">$1,977</div>
+            <div class="kv">
+              <span>Search time</span><span id="vsSimTime">9.8 s</span>
+              <span>Late-order bound</span><span id="vsSimUcb">0.09%</span>
+              <span>Failed fresh test</span><span id="vsSimRej">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Winner's curse: first pick, retested</div>
+          <div class="chart-sub">Upper 95% bound on late orders. The dashed line is the 5% limit.</div>
+          <div class="chart" id="chartCurse"></div>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ================= HOW ================= -->
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="kicker reveal">04 · How it works</div>
+    <h2 class="reveal">From public order data to a verified staffing plan.</h2>
+    <p class="intro reveal for-plain">Click any step to see what it does. The top lane makes the decision. The bottom lane powers instant "what if?" questions.</p>
+    <p class="intro reveal for-tech">Click a node for implementation details. Both lanes share one demand profile and one simulator. The surrogate is fingerprinted to that profile and refuses out-of-domain inputs.</p>
+    <div class="pipe-wrap reveal">
+      <svg id="pipe" viewBox="0 0 1080 300" role="group" aria-label="Pipeline diagram"></svg>
+    </div>
+    <div class="node-detail card reveal" id="nodeDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ================= TRUST ================= -->
+<section class="block" id="trust">
+  <div class="wrap">
+    <div class="kicker reveal">05 · Why trust the numbers</div>
+    <h2 class="reveal">Built to catch its own mistakes.</h2>
+    <p class="intro reveal">A model that tells you what you want to hear is worse than no model. These are the checks that make the answers hold up.</p>
+    <div class="trust">
+      <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><h3>Three separate test sets</h3><p class="for-plain">Plans are chosen with one set of simulated days, double-checked on a second, and reported on a third, so luck can't leak into the answer.</p><p class="for-tech">Disjoint seed ranges: verification (5·10⁵ offset), confirmation (from 10⁹), and reporting (from 2·10⁹). The last two sit above every training seed.</p></div>
+      <div class="card reveal d1"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></div><h3>Fair model testing</h3><p class="for-plain">The AI model was graded only on warehouse setups it had never seen.</p><p class="for-tech">GroupShuffleSplit by configuration, so all five replications of a config stay on one side. 800 train / 200 test configs.</p></div>
+      <div class="card reveal d2"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4L19 6"/></svg></div><h3>Math cross-check</h3><p class="for-plain">The queue engine was tested against textbook formulas, and they agree to within 0.6%.</p><p class="for-tech">An M/M/2 control over 24,415 customers gave 3.944 min observed vs 3.922 min Erlang-C. Little's law WIP: 2.751 vs 2.754 observed.</p></div>
+      <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div><h3>Mistakes kept on record</h3><p class="for-plain">An early version accidentally gave one strategy an unfair advantage. It was thrown out and documented, not quietly fixed.</p><p class="for-tech">Experiment E2a: the basket generator reused the affinity zones, a circular advantage. It was rejected before promotion, and its artifacts are retained and labeled invalid.</p></div>
+      <div class="card reveal d1"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><h3>Overtime counted</h3><p class="for-plain">If a smaller crew finishes late, the extra hours are charged. Savings aren't faked by ignoring them.</p><p class="for-tech">Cost = max(8 h, makespan) × hourly crew rate, so slow plans pay for their own overtime in the objective.</p></div>
+      <div class="card reveal d2"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/></svg></div><h3>Tested and reproducible</h3><p class="for-plain">71 automated tests run on every change. Anyone can rerun the whole study in minutes.</p><p class="for-tech">pytest + ruff in GitHub Actions. Seeded runs are bit-reproducible, and the surrogate rejects any profile with a different SHA-256 fingerprint.</p></div>
+    </div>
+
+    <div class="limits reveal">
+      <h3 style="font-size:20px;margin-bottom:12px">Honest limits</h3>
+      <ul>
+        <li><b>Instacart data shapes demand only.</b> Floor layout, walk and pack times, and wages ($25/h picker, $22/h packer) are assumptions. The study shows how levers interact under them. It is not a savings estimate for a real site. Real warehouse event logs would be needed to calibrate it.</li>
+        <li><b>The floor is coarse:</b> 12 zones and 1,000 SKUs, which understates slotting's value.</li>
+        <li><b>The search is a verified shortlist,</b> not a proof of the global optimum. The bounds cover simulation noise, not model error.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section class="block cta">
+  <div class="wrap">
+    <div class="kicker reveal">Try it</div>
+    <h2 class="reveal">Run the whole study on a laptop.</h2>
+    <p class="intro reveal">The code is open source, the run is reproducible, and the interactive dashboard answers what-if questions in plain English.</p>
+    <div class="terminal reveal">
+      <div class="bar-top"><i></i><i></i><i></i><button type="button" id="copyBtn">Copy</button></div>
+<pre id="cmds"><span class="c"># clone, install, explore</span>
+<span class="p">$</span> git clone https://github.com/AbhayJuloori/warehouse-fulfillment-digital-twin
+<span class="p">$</span> cd warehouse-fulfillment-digital-twin
+<span class="p">$</span> uv sync --python 3.12 --extra dev --no-editable
+<span class="p">$</span> uv run --no-editable streamlit run app.py
+<span class="c"># reproduce every number on this page</span>
+<span class="p">$</span> uv run --no-editable warehouse-twin train
+<span class="p">$</span> uv run --no-editable warehouse-twin optimize
+<span class="p">$</span> uv run --no-editable warehouse-twin report</pre>
+    </div>
+    <div class="hero-cta reveal" style="justify-content:center">
+      <a class="btn primary" href="https://github.com/AbhayJuloori/warehouse-fulfillment-digital-twin">View on GitHub</a>
+      <a class="btn" href="https://github.com/AbhayJuloori/warehouse-fulfillment-digital-twin/blob/main/docs/methodology.md">Read the methodology</a>
+      <a class="btn" href="https://github.com/AbhayJuloori/warehouse-fulfillment-digital-twin/blob/main/docs/experiment-log.md">Experiment log</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Built by <b>Abhay Juloori</b>. Python · SimPy · Optuna · LightGBM · FastAPI · Streamlit · D3</span>
+    <span>All results are simulated. Instacart data is used under its noncommercial terms and is not redistributed.</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="app.js?v=7"></script>
+</body>
+</html>
