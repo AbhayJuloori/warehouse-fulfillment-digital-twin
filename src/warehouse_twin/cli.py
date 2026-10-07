@@ -8,6 +8,8 @@ import pandas as pd
 
 from warehouse_twin.config import BASELINE, Scenario
 from warehouse_twin.evaluation import evaluate_agent_cases
+from warehouse_twin.figures import render_all
+from warehouse_twin.insights import build_insights, summarize
 from warehouse_twin.optimizer import optimize
 from warehouse_twin.profile import import_instacart, load_profile
 from warehouse_twin.queueing import validate_mm_c
@@ -34,6 +36,21 @@ def main() -> None:
     opt.add_argument("--trials", type=int, default=400)
     opt.add_argument("--verification-reps", type=int, default=24)
     opt.add_argument("--artifact-dir", type=Path, default=Path("artifacts"))
+    opt.add_argument(
+        "--evaluator",
+        choices=["simulator", "surrogate"],
+        default="simulator",
+        help="score search trials with SimPy replications or the trained surrogate",
+    )
+    report = sub.add_parser("report", help="Decision analyses, summary JSON, and figures")
+    report.add_argument("--reps", type=int, default=24)
+    report.add_argument("--trials", type=int, default=400)
+    report.add_argument("--artifact-dir", type=Path, default=Path("artifacts"))
+    report.add_argument("--docs-dir", type=Path, default=Path("docs"))
+    report.add_argument("--site-dir", type=Path, default=Path("site"))
+    report.add_argument(
+        "--figures-only", action="store_true", help="re-render from an existing insights.json"
+    )
     bench = sub.add_parser("benchmark", help="Compare per-evaluation runtimes")
     bench.add_argument("--artifact-dir", type=Path, default=Path("artifacts"))
     agent_eval = sub.add_parser("evaluate-agent", help="Score exact scenario parsing cases")
@@ -57,15 +74,25 @@ def main() -> None:
     elif args.command == "train-model":
         print(json.dumps(train_surrogate(pd.read_csv(args.runs), args.artifact_dir), indent=2))
     elif args.command == "optimize":
-        report = optimize(BASELINE, args.artifact_dir, load_profile(), args.trials, verification_reps=args.verification_reps)
+        report = optimize(
+            BASELINE,
+            args.artifact_dir,
+            load_profile(),
+            args.trials,
+            verification_reps=args.verification_reps,
+            evaluator=args.evaluator,
+        )
         print(
             json.dumps(
                 {
                     key: report[key]
                     for key in (
+                        "evaluator",
                         "trials",
+                        "search_seconds",
                         "predicted_feasible_unique",
                         "finalists_verified",
+                        "rejected_at_confirmation",
                         "baseline",
                         "selected",
                         "selected_cost_change_vs_baseline_pct",
@@ -74,6 +101,23 @@ def main() -> None:
                 indent=2,
             )
         )
+    elif args.command == "report":
+        insights_path = args.artifact_dir / "insights.json"
+        if args.figures_only:
+            insights = json.loads(insights_path.read_text())
+        else:
+            insights = build_insights(args.artifact_dir, load_profile(), args.reps, args.trials)
+            insights_path.write_text(json.dumps(insights, indent=2) + "\n")
+        summary_text = json.dumps(summarize(insights), indent=2) + "\n"
+        summary_path = args.docs_dir / "results" / "summary.json"
+        site_path = args.site_dir / "data" / "summary.json"
+        for path in (summary_path, site_path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(summary_text)
+        for path in render_all(insights, args.docs_dir / "figures"):
+            print(path)
+        print(summary_path)
+        print(site_path)
     elif args.command == "benchmark":
         result = benchmark_speed(BASELINE, args.artifact_dir, load_profile())
         (args.artifact_dir / "benchmark.json").write_text(json.dumps(result, indent=2) + "\n")

@@ -33,10 +33,27 @@ All service times, floor distances, hourly labor costs, and warehouse order arri
 - **Expected artifacts:** `artifacts/benchmark.json`, `artifacts/optimization.json`.
 - **Falsification:** no verified feasible candidate, or speedup below 1×. Report actual speedup even if below the drafted 100× aspiration.
 - **Observed:** 6.6246× per-evaluation speedup (30 warmed calls); 97 distinct predicted-feasible configs; 12 finalists replayed with 24 seeds; selected plan had mean breach 2.1875% and one-sided bootstrap upper mean breach 3.0729%, with mean simulated cost $2,002.38 versus baseline $2,545.04.
-- **Status:** complete. The 100× aspiration was not reached.
+- **Status:** complete. The 100× aspiration was not reached. The selected plan was later **superseded**: it failed fresh-seed confirmation (see E5).
 
 ## E4: Grounded what-if checks
 
 - **Command:** `uv run --no-editable warehouse-twin evaluate-agent`.
 - **Observed:** rule parser exactly matched 68/68 authored cases (60 supported, eight rejection cases). Unit tests use mocked OpenRouter tool responses to check schema validation and numeric grounding. Live OpenRouter accuracy remains unmeasured because no API key was available.
 - **Status:** complete for the local parser and mocked tool path; live-model claim explicitly withheld.
+
+## E5: Winner's curse check and simulator-scored search
+
+- **Trigger:** the E3 plan (5 pickers, 4 packers, batch 9, 17-minute waves, ABC) was replayed on 24 seeds never used for its selection.
+- **Observed:** mean breach was 4.8% with an upper bound of **6.4%**, so the plan failed the 5% rule it had been selected under (3.1% on verification seeds). Choosing the cheapest of 12 finalists on the same 24 seeds that scored them biases the winner toward favorable noise.
+- **Changes:** (1) added a confirmation stage on seeds starting at 10⁹ (disjoint from training, search, and verification), trying the next-cheapest verified plan when one fails; (2) when a whole finalist round fails, the next round is verified, up to four rounds; (3) added `--evaluator simulator`, which scores each trial with three SimPy seeds, and made it the default.
+- **Command:** `uv run --no-editable warehouse-twin optimize --trials 400 --verification-reps 24`.
+- **Observed:** 1,200 search simulations in 9.8 s; 124 distinct plans that looked feasible; 12 verified; 0 rejected at confirmation. Selected: 6 pickers, 3 packers, batch 6, 8-minute waves, ABC, at $1,977.27 with a 0.09% upper breach on confirmation seeds. Same budget with the surrogate: one finalist rejected at confirmation, and the selected plan cost $2,010.87 with a 4.96% upper bound.
+- **Evidence the guard matters:** in the 1.4× volume capacity run, 6 plans passed verification and then failed confirmation.
+- **Status:** complete. The E3 table has been superseded and must not be quoted.
+
+## E6: Decision analyses
+
+- **Command:** `uv run --no-editable warehouse-twin report` (24 reps, 400 trials per capacity level, reporting seeds starting at 2·10⁹).
+- **Artifacts:** `docs/results/summary.json`, `docs/figures/*.png`.
+- **Observed:** see [results](results.md#decision-analyses-warehouse-twin-report). Headline: −22.19% labor cost on reporting seeds; slotting differences below 0.3% at batch 6; today's crew holds to 448 orders and fails at 480.
+- **Status:** complete.

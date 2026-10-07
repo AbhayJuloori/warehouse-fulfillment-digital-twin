@@ -12,3 +12,5 @@ artifacts/*.parquet
 artifacts/*.csv
 artifacts/*.json
 !artifacts/.gitkeep
+.DS_Store
+.streamlit/secrets.toml

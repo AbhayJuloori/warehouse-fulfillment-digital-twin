@@ -32,9 +32,32 @@ Latin hypercube sampling selects 1,000 unique complete configurations: 4–16 pi
 
 Holding out configurations tests interpolation across lever combinations. It does not test different warehouses, future demand, or real operational transfer. P95 and breach are computed per run before being averaged across seeds; the target is a mean of those per-run metrics.
 
-## Search and confirmation
+## Search, verification, and confirmation
 
-Optuna runs 400 trials. The objective is predicted staffing cost plus a large penalty for predicted breach above 5%. Cost uses illustrative rates of $25 per picker-hour and $22 per packer-hour. **Both staff groups are charged through the last completed order**, so overtime changes the objective. The 12 lowest predicted-cost distinct feasible candidates are replayed on 24 fresh, common simulator seeds. A candidate passes only when the one-sided 95th percentile of bootstrap means for its 24 breach rates is at most 5%; the lowest mean *simulated* cost among passing finalists is selected. This is a shortlist search, not a proof of a global minimum. The bootstrap covers simulator seed variation under this one demand model; it does not cover model misspecification.
+Optuna (TPE) runs 400 trials over pickers 4–16, packers 2–9, batch 1–10, wave 3–30 minutes, and slotting policy. The objective is staffing cost plus a large penalty for breach above 5%. Cost uses illustrative rates of $25 per picker-hour and $22 per packer-hour, and **both staff groups are charged through the last completed order**, so overtime counts.
+
+Each trial is scored by one of two evaluators:
+
+- `simulator` (default): mean of three SimPy seeds per trial.
+- `surrogate`: the LightGBM prediction.
+
+Distinct plans that look feasible are then checked in two stages, in predicted-cost order:
+
+1. **Verification.** Each finalist is replayed on 24 common seeds. A plan passes when the one-sided 95th percentile of 3,000 bootstrap means of its 24 breach rates is at most 5%.
+2. **Confirmation.** Choosing the cheapest passing plan on the same seeds that scored it overstates its margin (winner's curse). The cheapest verified plan is therefore replayed on 24 seeds never used for search or verification (base seed 10⁹) and must pass the same bound again. If it fails, the next-cheapest verified plan is tried. If a round of finalists yields nothing, the next round is verified, up to four rounds.
+
+This is a shortlist search, not a proof of a global minimum. The bootstrap covers seed variation under this demand model; it does not cover model misspecification.
+
+## Decision analyses
+
+`warehouse-twin report` replays plans on a third independent seed set (base 2·10⁹, 24 seeds each) and writes `docs/results/summary.json` plus the figures in `docs/figures/`:
+
+- **Staffing curves.** Picker headcount 4–10 under today's process and under the recommended batch/wave/packer settings.
+- **Lever sweeps.** One lever at a time from the recommended plan.
+- **Slotting × batch.** Picker minutes per order with ample staff, so queueing does not mask walking time.
+- **Capacity plan.** The full search-verify-confirm loop at 0.8×–1.5× volume, plus today's crew replayed at each level.
+- **Search comparison.** Same budget, surrogate-scored versus simulator-scored trials.
+- **Surrogate holdout.** The saved models rescored on the exact grouped holdout used in training.
 
 ## Agent and checks
 
