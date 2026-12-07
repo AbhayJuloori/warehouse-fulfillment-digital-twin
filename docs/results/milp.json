@@ -1,0 +1,543 @@
+{
+  "data_source": "instacart_2017_customer_orders",
+  "solver": "cbc",
+  "objective": "straight-time labor cost (8 h x wage x headcount); reported cost adds overtime",
+  "constraints": [
+    "exactly one (batch, wave, slotting) process plan",
+    "peak-hour picker minutes <= 60 x utilization cap x pickers",
+    "peak-hour packer minutes <= 60 x utilization cap x packers",
+    "no-queue p95 cycle of the plan <= lead-time budget",
+    "pickers in [2, 24], packers in [1, 16]"
+  ],
+  "utilization_caps": [
+    1.0,
+    0.975,
+    0.95,
+    0.9,
+    0.85,
+    0.8,
+    0.75,
+    0.7,
+    0.65,
+    0.6
+  ],
+  "lead_budgets_minutes": [
+    50.0,
+    60.0,
+    70.0,
+    80.0,
+    90.0,
+    100.0,
+    120.0
+  ],
+  "verification_reps": 24,
+  "seeds": {
+    "work_model": 702026,
+    "verification": 502026,
+    "confirmation": 1000000000
+  },
+  "optuna_plan": {
+    "picker_count": 6,
+    "packer_count": 3,
+    "batch_size": 6,
+    "wave_interval_min": 8,
+    "slotting_policy": "abc"
+  },
+  "optuna_plan_on_confirmation": [
+    {
+      "volume": 0.8,
+      "simulated_mean_cost_dollars": 1923.0252016621673,
+      "simulated_mean_makespan_minutes": 534.1736671283799,
+      "simulated_mean_breach_rate": 0.0,
+      "simulated_breach_upper_95": 0.0,
+      "simulated_mean_p95_minutes": 75.48414106549308
+    },
+    {
+      "volume": 1.0,
+      "simulated_mean_cost_dollars": 1977.2718649461158,
+      "simulated_mean_makespan_minutes": 549.2421847072544,
+      "simulated_mean_breach_rate": 0.0003906250000000001,
+      "simulated_breach_upper_95": 0.0009114583333333335,
+      "simulated_mean_p95_minutes": 89.51933173781883
+    },
+    {
+      "volume": 1.2,
+      "simulated_mean_cost_dollars": 2212.561224429323,
+      "simulated_mean_makespan_minutes": 614.6003401192563,
+      "simulated_mean_breach_rate": 0.20529513888888887,
+      "simulated_breach_upper_95": 0.24826388888888887,
+      "simulated_mean_p95_minutes": 136.26101542865348
+    }
+  ],
+  "milp_plans": [
+    {
+      "target": 0.05,
+      "volume": 0.8,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 40,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 70.0,
+        "picker_count": 5,
+        "packer_count": 3,
+        "batch_size": 6,
+        "wave_interval_min": 10,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1528.0,
+        "objective": 1528.0000085227964,
+        "pick_minutes_per_order": 8.52279639198324,
+        "pack_minutes_per_order": 4.20313475229139,
+        "lead_minutes": 69.71961522634265,
+        "variables": 128,
+        "constraints": 3,
+        "solve_seconds": 0.021213792031630874
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1721.7577360033729,
+        "simulated_mean_makespan_minutes": 540.8663045036774,
+        "simulated_mean_breach_rate": 0.00016276041666666666,
+        "simulated_breach_upper_95": 0.00048828125,
+        "simulated_mean_p95_minutes": 84.60556634753351
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1724.847554199334,
+        "simulated_mean_makespan_minutes": 541.8369280207331,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 84.07732148013153
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.02,
+      "volume": 0.8,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 40,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 70.0,
+        "picker_count": 5,
+        "packer_count": 3,
+        "batch_size": 6,
+        "wave_interval_min": 10,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1528.0,
+        "objective": 1528.0000085227964,
+        "pick_minutes_per_order": 8.52279639198324,
+        "pack_minutes_per_order": 4.20313475229139,
+        "lead_minutes": 69.71961522634265,
+        "variables": 128,
+        "constraints": 3,
+        "solve_seconds": 0.019041999941691756
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1721.7577360033729,
+        "simulated_mean_makespan_minutes": 540.8663045036774,
+        "simulated_mean_breach_rate": 0.00016276041666666666,
+        "simulated_breach_upper_95": 0.00048828125,
+        "simulated_mean_p95_minutes": 84.60556634753351
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1724.847554199334,
+        "simulated_mean_makespan_minutes": 541.8369280207331,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 84.07732148013153
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.01,
+      "volume": 0.8,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 40,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 70.0,
+        "picker_count": 5,
+        "packer_count": 3,
+        "batch_size": 6,
+        "wave_interval_min": 10,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1528.0,
+        "objective": 1528.0000085227964,
+        "pick_minutes_per_order": 8.52279639198324,
+        "pack_minutes_per_order": 4.20313475229139,
+        "lead_minutes": 69.71961522634265,
+        "variables": 128,
+        "constraints": 3,
+        "solve_seconds": 0.019701375160366297
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1721.7577360033729,
+        "simulated_mean_makespan_minutes": 540.8663045036774,
+        "simulated_mean_breach_rate": 0.00016276041666666666,
+        "simulated_breach_upper_95": 0.00048828125,
+        "simulated_mean_p95_minutes": 84.60556634753351
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1724.847554199334,
+        "simulated_mean_makespan_minutes": 541.8369280207331,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 84.07732148013153
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.005,
+      "volume": 0.8,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 40,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 70.0,
+        "picker_count": 5,
+        "packer_count": 3,
+        "batch_size": 6,
+        "wave_interval_min": 10,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1528.0,
+        "objective": 1528.0000085227964,
+        "pick_minutes_per_order": 8.52279639198324,
+        "pack_minutes_per_order": 4.20313475229139,
+        "lead_minutes": 69.71961522634265,
+        "variables": 128,
+        "constraints": 3,
+        "solve_seconds": 0.018235374940559268
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1721.7577360033729,
+        "simulated_mean_makespan_minutes": 540.8663045036774,
+        "simulated_mean_breach_rate": 0.00016276041666666666,
+        "simulated_breach_upper_95": 0.00048828125,
+        "simulated_mean_p95_minutes": 84.60556634753351
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1724.847554199334,
+        "simulated_mean_makespan_minutes": 541.8369280207331,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 84.07732148013153
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.05,
+      "volume": 1.0,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 50,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 6,
+        "packer_count": 3,
+        "batch_size": 9,
+        "wave_interval_min": 8,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1728.0,
+        "objective": 1728.0000079610281,
+        "pick_minutes_per_order": 7.961028082283431,
+        "pack_minutes_per_order": 4.230764725877229,
+        "lead_minutes": 79.02070477100781,
+        "variables": 155,
+        "constraints": 3,
+        "solve_seconds": 0.019853041041642427
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1997.098355895548,
+        "simulated_mean_makespan_minutes": 554.7495433043189,
+        "simulated_mean_breach_rate": 0.0019531250000000004,
+        "simulated_breach_upper_95": 0.004947916666666667,
+        "simulated_mean_p95_minutes": 98.26836308988284
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1988.8795607493673,
+        "simulated_mean_makespan_minutes": 552.466544652602,
+        "simulated_mean_breach_rate": 0.0020833333333333333,
+        "simulated_breach_upper_95": 0.00390625,
+        "simulated_mean_p95_minutes": 98.5778521879256
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.02,
+      "volume": 1.0,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 50,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 6,
+        "packer_count": 3,
+        "batch_size": 9,
+        "wave_interval_min": 8,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1728.0,
+        "objective": 1728.0000079610281,
+        "pick_minutes_per_order": 7.961028082283431,
+        "pack_minutes_per_order": 4.230764725877229,
+        "lead_minutes": 79.02070477100781,
+        "variables": 155,
+        "constraints": 3,
+        "solve_seconds": 0.01987716695293784
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1997.098355895548,
+        "simulated_mean_makespan_minutes": 554.7495433043189,
+        "simulated_mean_breach_rate": 0.0019531250000000004,
+        "simulated_breach_upper_95": 0.004947916666666667,
+        "simulated_mean_p95_minutes": 98.26836308988284
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1988.8795607493673,
+        "simulated_mean_makespan_minutes": 552.466544652602,
+        "simulated_mean_breach_rate": 0.0020833333333333333,
+        "simulated_breach_upper_95": 0.00390625,
+        "simulated_mean_p95_minutes": 98.5778521879256
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.01,
+      "volume": 1.0,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 50,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 6,
+        "packer_count": 3,
+        "batch_size": 9,
+        "wave_interval_min": 8,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1728.0,
+        "objective": 1728.0000079610281,
+        "pick_minutes_per_order": 7.961028082283431,
+        "pack_minutes_per_order": 4.230764725877229,
+        "lead_minutes": 79.02070477100781,
+        "variables": 155,
+        "constraints": 3,
+        "solve_seconds": 0.019308000104501843
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1997.098355895548,
+        "simulated_mean_makespan_minutes": 554.7495433043189,
+        "simulated_mean_breach_rate": 0.0019531250000000004,
+        "simulated_breach_upper_95": 0.004947916666666667,
+        "simulated_mean_p95_minutes": 98.26836308988284
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1988.8795607493673,
+        "simulated_mean_makespan_minutes": 552.466544652602,
+        "simulated_mean_breach_rate": 0.0020833333333333333,
+        "simulated_breach_upper_95": 0.00390625,
+        "simulated_mean_p95_minutes": 98.5778521879256
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.005,
+      "volume": 1.0,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 50,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 6,
+        "packer_count": 3,
+        "batch_size": 9,
+        "wave_interval_min": 8,
+        "slotting_policy": "abc",
+        "straight_time_cost_dollars": 1728.0,
+        "objective": 1728.0000079610281,
+        "pick_minutes_per_order": 7.961028082283431,
+        "pack_minutes_per_order": 4.230764725877229,
+        "lead_minutes": 79.02070477100781,
+        "variables": 155,
+        "constraints": 3,
+        "solve_seconds": 0.019638750003650784
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 1997.098355895548,
+        "simulated_mean_makespan_minutes": 554.7495433043189,
+        "simulated_mean_breach_rate": 0.0019531250000000004,
+        "simulated_breach_upper_95": 0.004947916666666667,
+        "simulated_mean_p95_minutes": 98.26836308988284
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 1988.8795607493673,
+        "simulated_mean_makespan_minutes": 552.466544652602,
+        "simulated_mean_breach_rate": 0.0020833333333333333,
+        "simulated_breach_upper_95": 0.00390625,
+        "simulated_mean_p95_minutes": 98.5778521879256
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.05,
+      "volume": 1.2,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 49,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 100.0,
+        "picker_count": 6,
+        "packer_count": 4,
+        "batch_size": 10,
+        "wave_interval_min": 15,
+        "slotting_policy": "random",
+        "straight_time_cost_dollars": 1904.0,
+        "objective": 1904.0000070887274,
+        "pick_minutes_per_order": 7.088727367153402,
+        "pack_minutes_per_order": 4.182391853665196,
+        "lead_minutes": 99.64849997524512,
+        "variables": 200,
+        "constraints": 3,
+        "solve_seconds": 0.10221287491731346
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 2270.2918607077536,
+        "simulated_mean_makespan_minutes": 572.342485892711,
+        "simulated_mean_breach_rate": 0.032552083333333336,
+        "simulated_breach_upper_95": 0.042643229166666664,
+        "simulated_mean_p95_minutes": 115.69918466394218
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 2279.166447239648,
+        "simulated_mean_makespan_minutes": 574.5797766150373,
+        "simulated_mean_breach_rate": 0.03439670138888889,
+        "simulated_breach_upper_95": 0.044270833333333336,
+        "simulated_mean_p95_minutes": 114.7984041917306
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.02,
+      "volume": 1.2,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 49,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 7,
+        "packer_count": 4,
+        "batch_size": 6,
+        "wave_interval_min": 20,
+        "slotting_policy": "random",
+        "straight_time_cost_dollars": 2104.0,
+        "objective": 2104.0000079173738,
+        "pick_minutes_per_order": 7.917373738246006,
+        "pack_minutes_per_order": 4.182391853665196,
+        "lead_minutes": 79.94797323370268,
+        "variables": 147,
+        "constraints": 3,
+        "solve_seconds": 0.019294457975775003
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 2416.95867482796,
+        "simulated_mean_makespan_minutes": 551.3974163105612,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 90.14002973263386
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 2421.1828859337743,
+        "simulated_mean_makespan_minutes": 552.3611146616976,
+        "simulated_mean_breach_rate": 0.0006510416666666666,
+        "simulated_breach_upper_95": 0.001953125,
+        "simulated_mean_p95_minutes": 90.43806265711923
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.01,
+      "volume": 1.2,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 49,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 7,
+        "packer_count": 4,
+        "batch_size": 6,
+        "wave_interval_min": 20,
+        "slotting_policy": "random",
+        "straight_time_cost_dollars": 2104.0,
+        "objective": 2104.0000079173738,
+        "pick_minutes_per_order": 7.917373738246006,
+        "pack_minutes_per_order": 4.182391853665196,
+        "lead_minutes": 79.94797323370268,
+        "variables": 147,
+        "constraints": 3,
+        "solve_seconds": 0.018843333004042506
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 2416.95867482796,
+        "simulated_mean_makespan_minutes": 551.3974163105612,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 90.14002973263386
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 2421.1828859337743,
+        "simulated_mean_makespan_minutes": 552.3611146616976,
+        "simulated_mean_breach_rate": 0.0006510416666666666,
+        "simulated_breach_upper_95": 0.001953125,
+        "simulated_mean_p95_minutes": 90.43806265711923
+      },
+      "meets_target_on_confirmation": true
+    },
+    {
+      "target": 0.005,
+      "volume": 1.2,
+      "milp_solves": 70,
+      "distinct_plans_replayed": 49,
+      "plan": {
+        "solver": "cbc",
+        "utilization_cap": 1.0,
+        "lead_budget_minutes": 80.0,
+        "picker_count": 7,
+        "packer_count": 4,
+        "batch_size": 6,
+        "wave_interval_min": 20,
+        "slotting_policy": "random",
+        "straight_time_cost_dollars": 2104.0,
+        "objective": 2104.0000079173738,
+        "pick_minutes_per_order": 7.917373738246006,
+        "pack_minutes_per_order": 4.182391853665196,
+        "lead_minutes": 79.94797323370268,
+        "variables": 147,
+        "constraints": 3,
+        "solve_seconds": 0.02114037494175136
+      },
+      "verification": {
+        "simulated_mean_cost_dollars": 2416.95867482796,
+        "simulated_mean_makespan_minutes": 551.3974163105612,
+        "simulated_mean_breach_rate": 0.0,
+        "simulated_breach_upper_95": 0.0,
+        "simulated_mean_p95_minutes": 90.14002973263386
+      },
+      "confirmation": {
+        "simulated_mean_cost_dollars": 2421.1828859337743,
+        "simulated_mean_makespan_minutes": 552.3611146616976,
+        "simulated_mean_breach_rate": 0.0006510416666666666,
+        "simulated_breach_upper_95": 0.001953125,
+        "simulated_mean_p95_minutes": 90.43806265711923
+      },
+      "meets_target_on_confirmation": true
+    }
+  ],
+  "seconds": 139.71720066689886
+}
