@@ -58,6 +58,9 @@ def main() -> None:
     agent_eval.add_argument("--parsing", choices=["rules", "llm"], default="rules")
     agent_eval.add_argument("--artifact-dir", type=Path, default=Path("artifacts"))
     sub.add_parser("validate-queue", help="M/M/c and Little's law control")
+    milp_cmd = sub.add_parser("milp", help="MILP staffing plans validated in the twin")
+    milp_cmd.add_argument("--solver", choices=["cbc", "cplex"], default="cbc")
+    milp_cmd.add_argument("--output", type=Path, default=Path("docs/results/milp.json"))
     args = parser.parse_args()
 
     if args.command == "import-data":
@@ -127,6 +130,22 @@ def main() -> None:
         Path("artifacts").mkdir(exist_ok=True)
         Path("artifacts/queue_check.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result, indent=2))
+    elif args.command == "milp":
+        from warehouse_twin.milp import run_study
+
+        result = run_study(load_profile(), solver=args.solver)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2) + "\n")
+        for row in result["milp_plans"]:
+            plan = row["plan"]
+            if plan is None:
+                print(f"volume {row['volume']} target {row['target']}: no plan met the target")
+                continue
+            c = row["confirmation"]
+            print(f"volume {row['volume']} target {row['target']}: {plan['picker_count']}P "
+                  f"{plan['packer_count']}K batch {plan['batch_size']} wave {plan['wave_interval_min']} "
+                  f"{plan['slotting_policy']} cost ${c['simulated_mean_cost_dollars']:,.0f} "
+                  f"late {c['simulated_mean_breach_rate']:.2%} (bound {c['simulated_breach_upper_95']:.2%})")
     elif args.command == "evaluate-agent":
         result = evaluate_agent_cases(args.cases, args.parsing)
         args.artifact_dir.mkdir(exist_ok=True)
